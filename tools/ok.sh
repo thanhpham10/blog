@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-# Publish an existing Markdown file as a blog post.
+# Publish an existing Markdown file (including Obsidian notes) as a Chirpy blog post.
 #
 # Usage: tools/ok.sh <file.md> [categories] [tags]
-# Ex:    tools/ok.sh ~/wu/sqli.md "CTF,PicoCTF" "web,sqli"
+# Ex:    tools/ok.sh "C:\Users\...\note.md" "pwn.college" "pwn,shellcode"
 #
 # What it does:
-#   1. Adds/updates the front matter (title, date, categories, tags)
-#   2. Copies the file to _posts/YYYY-MM-DD-slug.md (keeps original file)
-#   3. git add + commit + push  (blog auto-deploys)
+#   1. Converts Obsidian syntax (comments, callouts, collapsible callouts, code fences,
+#      LaTeX math, highlights, wikilinks, embedded images) to Chirpy/Kramdown Markdown
+#   2. Copies referenced local/Obsidian images into assets/img/posts/<slug>/
+#   3. Writes/updates _posts/YYYY-MM-DD-slug.md (keeps original file untouched)
+#   4. git add + commit + push (blog auto-deploys)
 # Set NO_PUSH=1 to skip the push.
 set -e
 cd "$(dirname "$0")/.."
 
+command -v python3 >/dev/null 2>&1 || {
+  echo "Error: python3 is required. Install with: sudo apt install python3" >&2
+  exit 1
+}
+
 src="${1:?Missing file. Usage: tools/ok.sh <file.md> [categories] [tags]}"
-cats="${2:-CTF}"
-tags="${3:-}"
+cats="${2-}"
+tags="${3-}"
+
 # Strip surrounding quotes if pasted via Windows "Copy as path"
 src="${src#\"}"
 src="${src%\"}"
@@ -28,22 +36,28 @@ if [[ "$src" =~ ^[A-Za-z]:[\\/] ]]; then
     src="/mnt/${drive}${rest//\\//}"
   fi
 fi
-[ -f "$src" ] || { echo "File not found: $src"; exit 1; }
+[ -f "$src" ] || { echo "File not found: $src" >&2; exit 1; }
 src=$(realpath "$src")
 
 base=$(basename "$src" .md)
 now_date=$(date '+%F')
 now_full=$(date '+%F %T %z')
 
-# --- split & convert front matter + body (Obsidian -> Chirpy/Kramdown) ---
-parsed_file=$(mktemp)
-trap 'rm -f "$parsed_file"' EXIT
+# --- convert Obsidian Markdown -> Chirpy/Kramdown and write post ---
+meta_file=$(mktemp)
+trap 'rm -f "$meta_file"' EXIT
 
-python3 - "$src" "$base" "$now_full" "$now_date" "$cats" "$tags" > "$parsed_file" <<'PYEOF'
+python3 - "$src" "$base" "$now_full" "$now_date" "$cats" "$tags" "$meta_file" <<'PYEOF'
+import os
 import re
+import shutil
 import sys
+import unicodedata
+from urllib.parse import unquote
 
-src_path, base, now_full, now_date, cats_arg, tags_arg = sys.argv[1:7]
+src_path, base, now_full, now_date, cats_arg, tags_arg, meta_path = sys.argv[1:8]
+repo_root = os.getcwd()
+src_dir = os.path.dirname(src_path)
 
 with open(src_path, "r", encoding="utf-8", errors="replace") as f:
     raw = f.read()
@@ -52,7 +66,23 @@ with open(src_path, "r", encoding="utf-8", errors="replace") as f:
 raw = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ")
 lines = raw.split("\n")
 
-# --- 1. Split front matter / body ---
+def slugify(text: str) -> str:
+    text = text.replace("đ", "d").replace("Đ", "D")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return text
+
+def parse_yaml_list_value(val: str) -> list[str]:
+    val = val.strip()
+    if not val:
+        return []
+    if val.startswith("[") and val.endswith("]"):
+        inner = val[1:-1]
+        return [x.strip().strip('"').strip("'") for x in inner.split(",") if x.strip()]
+    return [x.strip().strip('"').strip("'") for x in val.split(",") if x.strip()]
+
+# --- 1. Split & parse front matter / body ---
 fm_lines = []
 body_lines = lines
 if lines and lines[0].strip() == "---":
@@ -67,32 +97,49 @@ if lines and lines[0].strip() == "---":
     fm_lines = lines[1:end_idx]
     body_lines = lines[end_idx + 1 :]
 
-# Parse front matter fields and filter out multi-line title/date/categories/tags
 title = ""
 date_val = ""
-extra_lines = []
+fm_cats: list[str] = []
+fm_tags: list[str] = []
+fm_category_single: list[str] = []
+extra_lines: list[str] = []
+has_math_key = False
+
 skip_keys = {"title", "date", "categories", "tags"}
-skipping = False
+current_key = None
 
 for line in fm_lines:
     m = re.match(r"^([A-Za-z0-9_-]+):[ \t]*(.*)$", line)
     if m:
         key, val = m.group(1), m.group(2).strip()
         val_unquoted = re.sub(r'^"(.*)"$', r"\1", re.sub(r"^'(.*)'$", r"\1", val))
+        current_key = key
         if key == "title" and not title:
             title = val_unquoted
         elif key == "date" and not date_val:
             date_val = val_unquoted
-        if key in skip_keys:
-            skipping = True
-        else:
-            skipping = False
+        elif key == "categories":
+            fm_cats.extend(parse_yaml_list_value(val))
+        elif key == "category":
+            fm_category_single.extend(parse_yaml_list_value(val))
             extra_lines.append(line)
-    elif skipping and (re.match(r"^[ \t]+", line) or line.strip() == ""):
-        # Continuation of a skipped multi-line key (e.g. "  - ctf/writeup")
+        elif key == "tags":
+            fm_tags.extend(parse_yaml_list_value(val))
+        else:
+            if key == "math":
+                has_math_key = True
+            extra_lines.append(line)
+    elif current_key in skip_keys and (re.match(r"^[ \t]+", line) or line.strip() == ""):
+        item_m = re.match(r"^[ \t]+-[ \t]+(.+)$", line)
+        if item_m:
+            item = item_m.group(1).strip().strip('"').strip("'")
+            if current_key == "categories":
+                fm_cats.append(item)
+            elif current_key == "tags":
+                fm_tags.append(item)
         continue
     else:
-        skipping = False
+        current_key = None
         if line.strip():
             extra_lines.append(line)
 
@@ -110,11 +157,122 @@ title = title.replace('"', "'")
 if not date_val:
     date_val = now_full
 
-# Drop leading blank lines in body
 while body_lines and body_lines[0].strip() == "":
     body_lines.pop(0)
 
-# --- 2. Convert Obsidian Markdown -> Chirpy / Kramdown ---
+# Resolve final categories & tags (CLI args override front matter)
+if cats_arg.strip():
+    final_cats = parse_yaml_list_value(cats_arg)
+elif fm_cats:
+    final_cats = fm_cats
+elif fm_category_single:
+    final_cats = fm_category_single
+else:
+    final_cats = ["CTF"]
+
+if tags_arg.strip():
+    final_tags = parse_yaml_list_value(tags_arg)
+elif fm_tags:
+    final_tags = fm_tags
+else:
+    final_tags = []
+
+# Compute destination post path early so image folder uses <slug>
+slug = slugify(title) or slugify(base) or "post"
+file_date = date_val[:10]
+if not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", file_date):
+    file_date = now_date
+dest_rel = f"_posts/{file_date}-{slug}.md"
+dest_abs = os.path.join(repo_root, dest_rel)
+existed_before = os.path.exists(dest_abs)
+
+# --- 2. Build _posts index for internal wikilinks [[Other Post]] ---
+post_index: dict[str, str] = {}
+posts_dir = os.path.join(repo_root, "_posts")
+if os.path.isdir(posts_dir):
+    for fname in os.listdir(posts_dir):
+        if not fname.endswith(".md"):
+            continue
+        post_stem = fname[:-3]  # YYYY-MM-DD-slug
+        post_slug = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", post_stem)
+        post_index[post_slug.lower()] = post_stem
+        post_index[post_stem.lower()] = post_stem
+        try:
+            with open(os.path.join(posts_dir, fname), "r", encoding="utf-8", errors="ignore") as pf:
+                head = [pf.readline() for _ in range(15)]
+            for hl in head:
+                tm = re.match(r'^title:[ \t]*(.+)$', hl.strip())
+                if tm:
+                    pt = tm.group(1).strip().strip('"').strip("'")
+                    post_index[pt.lower()] = post_stem
+                    ps = slugify(pt)
+                    if ps:
+                        post_index[ps] = post_stem
+                    break
+        except OSError:
+            pass
+
+# --- 3. Lazy Obsidian vault image resolver & copier ---
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".avif"}
+
+def find_vault_root(start_dir: str) -> str:
+    cur = start_dir
+    for _ in range(10):
+        if os.path.isdir(os.path.join(cur, ".obsidian")):
+            return cur
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return start_dir
+
+vault_root = find_vault_root(src_dir)
+vault_image_index: dict[str, str] | None = None
+copied_images: dict[str, str] = {}
+
+def resolve_image(ref: str) -> str | None:
+    global vault_image_index
+    ref_clean = unquote(ref).strip().replace("\\", "/")
+    # 1. Direct relative to note directory or vault root
+    for base_dir in (src_dir, vault_root):
+        cand = os.path.normpath(os.path.join(base_dir, ref_clean))
+        if os.path.isfile(cand):
+            return cand
+    # 2. Search vault by basename (built lazily)
+    if vault_image_index is None:
+        vault_image_index = {}
+        skip_dirs = {".git", ".obsidian", "node_modules", ".trash", "vendor"}
+        for root, dirs, files in os.walk(vault_root):
+            dirs[:] = [d for d in dirs if d not in skip_dirs]
+            for fn in files:
+                ext = os.path.splitext(fn)[1].lower()
+                if ext in IMAGE_EXTS:
+                    vault_image_index.setdefault(fn.lower(), os.path.join(root, fn))
+    return vault_image_index.get(os.path.basename(ref_clean).lower())
+
+def copy_image_to_assets(img_src: str) -> str:
+    if img_src in copied_images:
+        return copied_images[img_src]
+    stem, ext = os.path.splitext(os.path.basename(img_src))
+    clean_stem = slugify(stem) or "image"
+    clean_name = f"{clean_stem}{ext.lower()}"
+    target_dir = os.path.join(repo_root, "assets", "img", "posts", slug)
+    os.makedirs(target_dir, exist_ok=True)
+    target_abs = os.path.join(target_dir, clean_name)
+    # Avoid collisions between different source images with same slugified name
+    counter = 2
+    while os.path.exists(target_abs) and os.path.abspath(img_src) != os.path.abspath(target_abs):
+        if os.path.getsize(img_src) == os.path.getsize(target_abs):
+            break
+        clean_name = f"{clean_stem}-{counter}{ext.lower()}"
+        target_abs = os.path.join(target_dir, clean_name)
+        counter += 1
+    shutil.copy2(img_src, target_abs)
+    web_path = f"/assets/img/posts/{slug}/{clean_name}"
+    copied_images[img_src] = web_path
+    return web_path
+
+# --- 4. Convert Obsidian Markdown -> Chirpy / Kramdown ---
 CALLOUT_MAP = {
     "tip": "prompt-tip",
     "hint": "prompt-tip",
@@ -146,34 +304,121 @@ def is_valid_lang(token: str) -> bool:
         return True
     return bool(re.match(r"^[A-Za-z0-9_+#.-]{1,25}$", token))
 
+math_detected = False
+
+def replace_obsidian_image(m: re.Match) -> str:
+    target = m.group(1).strip()
+    spec = (m.group(2) or "").strip()
+    ext = os.path.splitext(target)[1].lower()
+    if ext not in IMAGE_EXTS:
+        # Non-image embed (e.g. ![[note]]) -> keep plain text
+        return spec or target
+    found = resolve_image(target)
+    if not found:
+        sys.stderr.write(f"Warning: image not found in vault: {target}\n")
+        return m.group(0)
+    web_path = copy_image_to_assets(found)
+    alt = os.path.splitext(os.path.basename(target))[0]
+    width_attr = ""
+    if spec:
+        wm = re.match(r"^(\d+)(?:x\d+)?$", spec)
+        if wm:
+            width_attr = f'{{: width="{wm.group(1)}" }}'
+        else:
+            alt = spec
+    return f"![{alt}]({web_path}){width_attr}"
+
+def replace_md_image(m: re.Match) -> str:
+    alt, ref = m.group(1), m.group(2).strip()
+    if re.match(r"^(https?://|/|data:)", ref, re.IGNORECASE):
+        return m.group(0)
+    ext = os.path.splitext(ref.split("?")[0])[1].lower()
+    if ext not in IMAGE_EXTS:
+        return m.group(0)
+    found = resolve_image(ref)
+    if not found:
+        sys.stderr.write(f"Warning: image not found: {ref}\n")
+        return m.group(0)
+    web_path = copy_image_to_assets(found)
+    return f"![{alt}]({web_path})"
+
+def replace_wikilink(m: re.Match) -> str:
+    raw_target = m.group(1).strip()
+    alias = (m.group(2) or "").strip()
+    anchor = ""
+    if "#" in raw_target:
+        page_part, anchor_part = raw_target.split("#", 1)
+        page_part = page_part.strip()
+        anchor = "#" + slugify(anchor_part) if anchor_part.strip() else ""
+    else:
+        page_part = raw_target
+    display = alias or (page_part if page_part else raw_target.lstrip("#"))
+    if not page_part and anchor:
+        return f"[{display}]({anchor})"
+    key_lower = page_part.lower()
+    key_slug = slugify(page_part)
+    matched = post_index.get(key_lower) or post_index.get(key_slug)
+    if matched:
+        return f"[{display}]({{% post_url {matched} %}}{anchor})"
+    return display
+
 def transform_inline(text: str) -> str:
+    global math_detected
     # Split on inline code spans so we don't alter code inside backticks
     parts = re.split(r"(`+[^`]+`+)", text)
     for i in range(0, len(parts), 2):
         seg = parts[i]
-        # Obsidian highlights: ==text== -> <mark>text</mark> (avoid matching "a == b and c == d")
+        # 1. Obsidian embedded images: ![[img.png]] or ![[img.png|500]]
+        seg = re.sub(r"!\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]", replace_obsidian_image, seg)
+        # 2. Standard relative markdown images: ![alt](path.png)
+        seg = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", replace_md_image, seg)
+        # 3. Obsidian wikilinks: [[Target|Alias]] or [[Target]]
+        seg = re.sub(r"(?<!!)\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]", replace_wikilink, seg)
+        # 4. Obsidian highlights: ==text== -> <mark>text</mark> (avoid "a == b and c == d")
         seg = re.sub(r"==(?=\S)([^=\n]*?\S)==", r"<mark>\1</mark>", seg)
-        # Obsidian wikilinks (non-image): [[Target|Alias]] -> Alias, [[Target]] -> Target
-        seg = re.sub(r"(?<!!)\[\[([^\]|]+)\|([^\]]+)\]\]", r"\2", seg)
-        seg = re.sub(r"(?<!!)\[\[([^\]]+)\]\]", r"\1", seg)
+        # 5. Detect existing $$...$$ inline/display math
+        if re.search(r"\$\$.+?\$\$", seg):
+            math_detected = True
+        # 6. Convert Obsidian inline LaTeX $...$ -> $$...$$ for Chirpy/Kramdown MathJax
+        def _inline_math(mm: re.Match) -> str:
+            global math_detected
+            inner = mm.group(1)
+            # Skip obvious currency like $100
+            if re.match(r"^\d+(?:[.,]\d+)?$", inner):
+                return mm.group(0)
+            math_detected = True
+            return f"$${inner}$$"
+        seg = re.sub(
+            r"(?<!\\)(?<!\$)\$(?=\S)(?!\d+(?:[.,]\d+)?\s)([^$\n]*?\S)\$(?!\$)(?!\d)",
+            _inline_math,
+            seg,
+        )
         parts[i] = seg
     return "".join(parts)
 
-out = []
+out: list[str] = []
 in_fence = False
 fence_char = ""
 fence_len = 0
 fence_in_bq = False
 in_comment = False
-active_callout = None  # e.g. "prompt-danger"
+in_math_block = False
+active_callout: str | None = None      # e.g. "prompt-danger"
+in_collapsible = False                 # True when inside <details markdown="1">
 
 def close_callout_if_active():
-    global active_callout
+    global active_callout, in_collapsible
     if active_callout:
         while out and out[-1].strip() == ">":
             out.pop()
         out.append(f"{{: .{active_callout} }}")
         active_callout = None
+    if in_collapsible:
+        while out and out[-1].strip() == "":
+            out.pop()
+        out.append("")
+        out.append("</details>")
+        in_collapsible = False
 
 def is_empty_bullet(s: str) -> bool:
     return bool(re.match(r"^[ \t]*([-*+]|\d+\.)[ \t]*$", s))
@@ -196,7 +441,10 @@ for line in body_lines:
             bq_m = re.match(r"^>[ \t]?(.*)$", line)
             if not bq_m:
                 # Blockquote ended without closing fence -> close fence first
-                out.append(f"> {fence_char * fence_len}")
+                if in_collapsible:
+                    out.append(fence_char * fence_len)
+                else:
+                    out.append(f"> {fence_char * fence_len}")
                 in_fence = False
                 fence_in_bq = False
                 close_callout_if_active()
@@ -204,11 +452,14 @@ for line in body_lines:
             else:
                 inner = bq_m.group(1)
                 if re.match(rf"^[ \t]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", inner):
-                    out.append(f"> {fence_char * fence_len}")
+                    out.append((fence_char * fence_len) if in_collapsible else f"> {fence_char * fence_len}")
                     in_fence = False
                     fence_in_bq = False
                 else:
-                    out.append("> " + inner if inner != "" else ">")
+                    if in_collapsible:
+                        out.append(inner)
+                    else:
+                        out.append("> " + inner if inner != "" else ">")
                 continue
         else:
             if re.match(rf"^[ \t]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line):
@@ -232,24 +483,62 @@ for line in body_lines:
                 continue
             line = stripped
 
+    # Detect multi-line display math $$ ... $$
+    if re.match(r"^[ \t]*\$\$[ \t]*$", line):
+        math_detected = True
+        if not in_math_block:
+            if out and out[-1].strip() != "":
+                out.append("")
+            out.append("$$")
+            in_math_block = True
+        else:
+            out.append("$$")
+            in_math_block = False
+        continue
+    if in_math_block:
+        out.append(line)
+        continue
+
     # Detect blockquote prefix
     bq_m = re.match(r"^>[ \t]?(.*)$", line)
     is_bq = bq_m is not None
     content = bq_m.group(1) if is_bq else line
 
-    # If we were in a callout and left the blockquote, emit Chirpy prompt class
-    if active_callout and not is_bq:
+    # If we were in a callout/collapsible and left the blockquote, close it
+    if (active_callout or in_collapsible) and not is_bq:
         close_callout_if_active()
 
-    # Check for Obsidian callout start: > [!type] Optional Title
-    if is_bq and not active_callout:
-        cm = re.match(r"^\[!([A-Za-z0-9_-]+)\][+-]?[ \t]*(.*)$", content)
+    # Check for Obsidian callout start: > [!type][+-]? Optional Title
+    if is_bq and not active_callout and not in_collapsible:
+        cm = re.match(r"^\[!([A-Za-z0-9_-]+)\]([+-])?[ \t]*(.*)$", content)
         if cm:
             ctype = cm.group(1).lower()
-            ctitle = cm.group(2).strip() or cm.group(1).capitalize()
-            active_callout = CALLOUT_MAP.get(ctype, "prompt-info")
-            out.append(f"> **{ctitle}**")
-            out.append(">")
+            fold = cm.group(2)
+            ctitle = cm.group(3).strip() or cm.group(1).capitalize()
+            if fold == "-":
+                in_collapsible = True
+                if out and out[-1].strip() != "":
+                    out.append("")
+                out.append('<details markdown="1">')
+                out.append(f"<summary>{ctitle}</summary>")
+                out.append("")
+            else:
+                active_callout = CALLOUT_MAP.get(ctype, "prompt-info")
+                out.append(f"> **{ctitle}**")
+                out.append(">")
+            continue
+
+    # Handle nested callout header inside an active blockquote (e.g. >> [!tip] Sub)
+    if is_bq and (active_callout or in_collapsible):
+        nested_cm = re.match(r"^>[ \t]*\[!([A-Za-z0-9_-]+)\][+-]?[ \t]*(.*)$", content)
+        if nested_cm:
+            ntitle = nested_cm.group(2).strip() or nested_cm.group(1).capitalize()
+            if in_collapsible:
+                out.append(f"> **{ntitle}**")
+                out.append(">")
+            else:
+                out.append(f"> > **{ntitle}**")
+                out.append("> >")
             continue
 
     # Check for fenced code block opener (``` or ~~~); ignore single-line inline ```code```
@@ -261,7 +550,7 @@ for line in body_lines:
         in_fence = True
         fence_in_bq = is_bq
 
-        if is_bq:
+        if is_bq and not in_collapsible:
             if out and out[-1].startswith(">") and out[-1].strip() != ">":
                 out.append(">")
             prefix = "> "
@@ -282,13 +571,16 @@ for line in body_lines:
             out.append(f"{prefix}{rest}")
         continue
 
-    # Normal line (or normal blockquote line)
-    if is_bq:
+    # Normal line (or blockquote/collapsible line)
+    if is_bq and in_collapsible:
         transformed = transform_inline(content)
-        # Ensure blank quote line after a closing code fence inside blockquote
+        if out and re.match(r"^(`{3,}|~{3,})$", out[-1]) and transformed.strip() != "":
+            out.append("")
+        out.append(transformed)
+    elif is_bq:
+        transformed = transform_inline(content)
         if out and re.match(r"^> (`{3,}|~{3,})$", out[-1]) and transformed.strip() != "":
             out.append(">")
-        # Preserve single-newline breaks inside callouts/blockquotes
         elif (
             active_callout
             and out
@@ -302,63 +594,61 @@ for line in body_lines:
                 out[-1] = out[-1].rstrip() + "  "
         out.append("> " + transformed if transformed != "" else ">")
     else:
-        # Ensure blank line after a closing code fence if next line is non-empty
-        if out and re.match(r"^(`{3,}|~{3,})$", out[-1]) and line.strip() != "":
+        if out and (re.match(r"^(`{3,}|~{3,})$", out[-1]) or out[-1] == "$$") and line.strip() != "":
             out.append("")
         out.append(transform_inline(line))
 
 # Close any unclosed fence or callout at EOF
 if in_fence:
-    out.append(("> " if fence_in_bq else "") + (fence_char * fence_len))
+    out.append(("> " if (fence_in_bq and not in_collapsible) else "") + (fence_char * fence_len))
 close_callout_if_active()
 
-# Format categories and tags
-def fmt_list(s: str) -> str:
-    items = [x.strip() for x in s.split(",") if x.strip()]
+# Auto-enable math: true in front matter when LaTeX math is detected
+if math_detected and not has_math_key:
+    extra_lines.append("math: true")
+
+def fmt_yaml_list(items: list[str]) -> str:
     return "[" + ", ".join(items) + "]"
 
-# Output metadata on first 2 lines for bash, then full markdown post
-print(title)
-print(date_val)
-print("---")
-print(f'title: "{title}"')
-print(f"date: {date_val}")
-print(f"categories: {fmt_list(cats_arg)}")
-print(f"tags: {fmt_list(tags_arg)}")
-for el in extra_lines:
-    print(el)
-print("---")
-print()
-print("\n".join(out).rstrip() + "\n", end="")
+os.makedirs(posts_dir, exist_ok=True)
+with open(dest_abs, "w", encoding="utf-8") as df:
+    df.write("---\n")
+    df.write(f'title: "{title}"\n')
+    df.write(f"date: {date_val}\n")
+    df.write(f"categories: {fmt_yaml_list(final_cats)}\n")
+    df.write(f"tags: {fmt_yaml_list(final_tags)}\n")
+    for el in extra_lines:
+        df.write(f"{el}\n")
+    df.write("---\n\n")
+    df.write("\n".join(out).rstrip() + "\n")
+
+with open(meta_path, "w", encoding="utf-8") as mf:
+    mf.write(f"{title}\n")
+    mf.write(f"{dest_rel}\n")
+    mf.write(f"{'update' if existed_before else 'add'}\n")
+    mf.write(f"{len(copied_images)}\n")
 PYEOF
 
-title=$(sed -n '1p' "$parsed_file")
-date_val=$(sed -n '2p' "$parsed_file")
+title=$(sed -n '1p' "$meta_file")
+dest=$(sed -n '2p' "$meta_file")
+action=$(sed -n '3p' "$meta_file")
+img_count=$(sed -n '4p' "$meta_file")
 
-# --- file name ---
-slugify() {
-  printf '%s' "$1" | sed 's/đ/d/g; s/Đ/D/g' | iconv -f utf8 -t ascii//TRANSLIT 2>/dev/null \
-    | tr '[:upper:]' '[:lower:]' | sed -E "s/[^a-z0-9]+/-/g; s/^-|-\$//g"
-}
-slug=$(slugify "$title")
-[ -n "$slug" ] || slug=$(slugify "$base")
-[ -n "$slug" ] || slug="post"
-file_date="${date_val:0:10}"
-echo "$file_date" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || file_date="$now_date"
-dest="_posts/${file_date}-${slug}.md"
-[ -e "$dest" ] && [ "$src" != "$(realpath "$dest")" ] && { echo "Already exists: $dest"; exit 1; }
-
-# --- write post ---
-mkdir -p _posts
-tail -n +3 "$parsed_file" > "$dest"
-echo "Created: $dest"
+if [ "$action" = "update" ]; then
+  echo "Updated: $dest"
+  commit_msg="Update post: $title"
+else
+  echo "Created: $dest"
+  commit_msg="Add post: $title"
+fi
+[ "$img_count" -gt 0 ] && echo "Copied $img_count image(s) into assets/img/posts/."
 
 # --- publish ---
 git add _posts assets
 if git diff --cached --quiet; then
   echo "No changes to commit."
 else
-  git commit -m "Add post: $title" >/dev/null
+  git commit -m "$commit_msg" >/dev/null
   if [ -z "$NO_PUSH" ]; then
     git pull --rebase -q
     git push -q
