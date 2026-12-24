@@ -48,6 +48,9 @@ meta_file=$(mktemp)
 trap 'rm -f "$meta_file"' EXIT
 
 python3 - "$src" "$base" "$now_full" "$now_date" "$cats" "$tags" "$meta_file" <<'PYEOF'
+from __future__ import annotations
+
+import filecmp
 import os
 import re
 import shutil
@@ -105,7 +108,7 @@ fm_category_single: list[str] = []
 extra_lines: list[str] = []
 has_math_key = False
 
-skip_keys = {"title", "date", "categories", "tags"}
+skip_keys = {"title", "date", "categories", "category", "tags"}
 current_key = None
 
 for line in fm_lines:
@@ -122,7 +125,6 @@ for line in fm_lines:
             fm_cats.extend(parse_yaml_list_value(val))
         elif key == "category":
             fm_category_single.extend(parse_yaml_list_value(val))
-            extra_lines.append(line)
         elif key == "tags":
             fm_tags.extend(parse_yaml_list_value(val))
         else:
@@ -133,7 +135,7 @@ for line in fm_lines:
         item_m = re.match(r"^[ \t]+-[ \t]+(.+)$", line)
         if item_m:
             item = item_m.group(1).strip().strip('"').strip("'")
-            if current_key == "categories":
+            if current_key in ("categories", "category"):
                 fm_cats.append(item)
             elif current_key == "tags":
                 fm_tags.append(item)
@@ -143,9 +145,22 @@ for line in fm_lines:
         if line.strip():
             extra_lines.append(line)
 
-# If no title in front matter -> use first "# Heading", else file name
+# If no title in front matter -> use first "# Heading" outside code blocks, else file name
 if not title:
+    _in_f = False
+    _fc = ""
+    _fl = 0
     for idx, line in enumerate(body_lines):
+        if _in_f:
+            if re.match(rf"^[ \t]{{0,3}}{re.escape(_fc)}{{{_fl},}}[ \t]*$", line):
+                _in_f = False
+            continue
+        _fm = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$", line)
+        if _fm and (_fm.group(1) not in _fm.group(2)):
+            _in_f = True
+            _fc = _fm.group(1)[0]
+            _fl = len(_fm.group(1))
+            continue
         if line.startswith("# "):
             title = line[2:].strip()
             body_lines.pop(idx)
@@ -153,7 +168,7 @@ if not title:
     if not title:
         title = base
 
-title = title.replace('"', "'")
+title_yaml = title.replace("\\", "\\\\").replace('"', '\\"')
 if not date_val:
     date_val = now_full
 
@@ -262,7 +277,7 @@ def copy_image_to_assets(img_src: str) -> str:
     # Avoid collisions between different source images with same slugified name
     counter = 2
     while os.path.exists(target_abs) and os.path.abspath(img_src) != os.path.abspath(target_abs):
-        if os.path.getsize(img_src) == os.path.getsize(target_abs):
+        if filecmp.cmp(img_src, target_abs, shallow=False):
             break
         clean_name = f"{clean_stem}-{counter}{ext.lower()}"
         target_abs = os.path.join(target_dir, clean_name)
@@ -329,7 +344,11 @@ def replace_obsidian_image(m: re.Match) -> str:
     return f"![{alt}]({web_path}){width_attr}"
 
 def replace_md_image(m: re.Match) -> str:
-    alt, ref = m.group(1), m.group(2).strip()
+    alt, raw_ref = m.group(1), m.group(2).strip()
+    # Strip optional title ("..." or '...') and optional <...>
+    ref = re.sub(r'[ \t]+(?:"[^"]*"|\'[^\']*\')[ \t]*$', "", raw_ref).strip()
+    if ref.startswith("<") and ref.endswith(">"):
+        ref = ref[1:-1].strip()
     if re.match(r"^(https?://|/|data:)", ref, re.IGNORECASE):
         return m.group(0)
     ext = os.path.splitext(ref.split("?")[0])[1].lower()
@@ -370,8 +389,8 @@ def transform_inline(text: str) -> str:
         seg = parts[i]
         # 1. Obsidian embedded images: ![[img.png]] or ![[img.png|500]]
         seg = re.sub(r"!\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]", replace_obsidian_image, seg)
-        # 2. Standard relative markdown images: ![alt](path.png)
-        seg = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", replace_md_image, seg)
+        # 2. Standard relative markdown images: ![alt](path with spaces.png)
+        seg = re.sub(r"!\[([^\]]*)\]\(([^)\n]+)\)", replace_md_image, seg)
         # 3. Obsidian wikilinks: [[Target|Alias]] or [[Target]]
         seg = re.sub(r"(?<!!)\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]", replace_wikilink, seg)
         # 4. Obsidian highlights: ==text== -> <mark>text</mark> (avoid "a == b and c == d")
@@ -469,19 +488,31 @@ for line in body_lines:
                 out.append(line)
             continue
 
-    # Outside code fence: strip inline/multi-line %% comments
+    # Outside code fence: strip inline/multi-line %% comments (ignore %% inside inline `code`)
     if "%%" in line:
-        stripped = re.sub(r"%%.*?%%", "", line)
-        if "%%" in stripped:
-            before = stripped.split("%%", 1)[0]
+        parts_c = re.split(r"(`+[^`]+`+)", line)
+        new_parts = []
+        opened_multiline = False
+        for idx_p, part in enumerate(parts_c):
+            if idx_p % 2 == 1:
+                new_parts.append(part)
+            else:
+                stripped = re.sub(r"%%.*?%%", "", part)
+                if "%%" in stripped:
+                    new_parts.append(stripped.split("%%", 1)[0])
+                    opened_multiline = True
+                    break
+                new_parts.append(stripped)
+        rebuilt = "".join(new_parts)
+        if opened_multiline:
             in_comment = True
-            if before.strip() == "":
+            if rebuilt.strip() == "":
                 continue
-            line = before
+            line = rebuilt
         else:
-            if stripped.strip() == "":
+            if rebuilt.strip() == "":
                 continue
-            line = stripped
+            line = rebuilt
 
     # Detect multi-line display math $$ ... $$
     if re.match(r"^[ \t]*\$\$[ \t]*$", line):
@@ -603,17 +634,56 @@ if in_fence:
     out.append(("> " if (fence_in_bq and not in_collapsible) else "") + (fence_char * fence_len))
 close_callout_if_active()
 
+# Protect Liquid syntax ({{ or {%) inside fenced code blocks (e.g. SSTI/Jinja2 payloads)
+final_out: list[str] = []
+idx = 0
+while idx < len(out):
+    ln = out[idx]
+    m_open = re.match(r"^(>[ \t]?)?(`{3,}|~{3,})([^`~]*)$", ln)
+    if m_open:
+        bq_p = m_open.group(1) or ""
+        f_tok = m_open.group(2)
+        f_ch = f_tok[0]
+        f_ln = len(f_tok)
+        block = [ln]
+        idx += 1
+        while idx < len(out):
+            block.append(out[idx])
+            chk = out[idx][len(bq_p):] if bq_p and out[idx].startswith(bq_p) else out[idx]
+            if re.match(rf"^[ \t]{{0,3}}{re.escape(f_ch)}{{{f_ln},}}[ \t]*$", chk):
+                idx += 1
+                break
+            idx += 1
+        joined = "\n".join(block)
+        if ("{{" in joined or "{%" in joined) and "{% raw %}" not in joined:
+            final_out.append(f"{bq_p}{{% raw %}}")
+            final_out.extend(block)
+            final_out.append(f"{bq_p}{{% endraw %}}")
+        else:
+            final_out.extend(block)
+    else:
+        final_out.append(ln)
+        idx += 1
+out = final_out
+
 # Auto-enable math: true in front matter when LaTeX math is detected
 if math_detected and not has_math_key:
     extra_lines.append("math: true")
 
 def fmt_yaml_list(items: list[str]) -> str:
-    return "[" + ", ".join(items) + "]"
+    formatted = []
+    for item in items:
+        if re.search(r'[:#\[\]{},&*?|>!%@`"\'\\]', item):
+            escaped = item.replace("\\", "\\\\").replace('"', '\\"')
+            formatted.append(f'"{escaped}"')
+        else:
+            formatted.append(item)
+    return "[" + ", ".join(formatted) + "]"
 
 os.makedirs(posts_dir, exist_ok=True)
 with open(dest_abs, "w", encoding="utf-8") as df:
     df.write("---\n")
-    df.write(f'title: "{title}"\n')
+    df.write(f'title: "{title_yaml}"\n')
     df.write(f"date: {date_val}\n")
     df.write(f"categories: {fmt_yaml_list(final_cats)}\n")
     df.write(f"tags: {fmt_yaml_list(final_tags)}\n")
@@ -650,7 +720,7 @@ if git diff --cached --quiet; then
 else
   git commit -m "$commit_msg" >/dev/null
   if [ -z "$NO_PUSH" ]; then
-    git pull --rebase -q
+    git pull --rebase --autostash -q
     git push -q
     echo "Pushed. Blog will update in ~1 minute."
   else
