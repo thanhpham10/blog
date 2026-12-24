@@ -6,7 +6,7 @@
 #
 # What it does:
 #   1. Adds/updates the front matter (title, date, categories, tags)
-#   2. Renames + moves the file to _posts/YYYY-MM-DD-slug.md
+#   2. Copies the file to _posts/YYYY-MM-DD-slug.md (keeps original file)
 #   3. git add + commit + push  (blog auto-deploys)
 # Set NO_PUSH=1 to skip the push.
 set -e
@@ -95,7 +95,6 @@ tmp=$(mktemp)
   echo
   printf '%s\n' "$body"
 } > "$tmp"
-[ "$src" = "$(realpath "$dest")" ] || rm -f "$src"
 mv "$tmp" "$dest"
 echo "Created: $dest"
 
