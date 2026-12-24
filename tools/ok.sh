@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publish an existing Markdown file as a blog post.
 #
-# Usage: tools/new-post.sh <file.md> [categories] [tags]
-# Ex:    tools/new-post.sh ~/wu/sqli.md "CTF,PicoCTF" "web,sqli"
+# Usage: tools/ok.sh <file.md> [categories] [tags]
+# Ex:    tools/ok.sh ~/wu/sqli.md "CTF,PicoCTF" "web,sqli"
 #
 # What it does:
 #   1. Adds/updates the front matter (title, date, categories, tags)
@@ -12,9 +12,22 @@
 set -e
 cd "$(dirname "$0")/.."
 
-src="${1:?Missing file. Usage: tools/new-post.sh <file.md> [categories] [tags]}"
+src="${1:?Missing file. Usage: tools/ok.sh <file.md> [categories] [tags]}"
 cats="${2:-CTF}"
 tags="${3:-}"
+# Strip surrounding quotes if pasted via Windows "Copy as path"
+src="${src#\"}"
+src="${src%\"}"
+# Auto-convert Windows path (e.g. C:\... or C:/...) to WSL path
+if [[ "$src" =~ ^[A-Za-z]:[\\/] ]]; then
+  if command -v wslpath >/dev/null 2>&1; then
+    src="$(wslpath -u "$src")"
+  else
+    drive="$(printf '%s' "${src:0:1}" | tr '[:upper:]' '[:lower:]')"
+    rest="${src:2}"
+    src="/mnt/${drive}${rest//\\//}"
+  fi
+fi
 [ -f "$src" ] || { echo "File not found: $src"; exit 1; }
 src=$(realpath "$src")
 

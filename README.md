@@ -12,9 +12,9 @@ bundle exec jekyll s     # http://127.0.0.1:4000/blog/
 ## Publish a post
 Write a `.md` file anywhere, then:
 ```bash
-tools/new-post.sh <file.md> "<categories>" "<tags>"
+tools/ok.sh <file.md> "<categories>" "<tags>"
 # e.g.
-tools/new-post.sh ~/wu/sqli.md "CTF,PicoCTF" "web,sqli"
+tools/ok.sh ~/wu/sqli.md "CTF,PicoCTF" "web,sqli"
 ```
 It adds the front matter, renames the file to `_posts/YYYY-MM-DD-slug.md`, then commits and pushes (blog auto-deploys).
 Images go in `assets/img/` (commit them before or together with the post).
