@@ -14,9 +14,9 @@ timezone: Asia/Ho_Chi_Minh
 # jekyll-seo-tag settings › https://github.com/jekyll/jekyll-seo-tag/blob/master/docs/usage.md
 # ↓ --------------------------
 
-title: thanhpham10 # the main title
+title: Pham Van Thanh # the main title
 
-tagline: CTF writeups & notes # it will display as the subtitle
+tagline: sth... # it will display as the subtitle
 
 description: >- # used by seo meta and the atom feed
   linh tinh blog.
@@ -35,7 +35,7 @@ social:
   # Change to your full name.
   # It will be displayed as the default author of the posts and the copyright owner in the Footer
   name: Pham Van Thanh
-  email:  phamthanhsuperme2@gmail.com
+  email:  
   fediverse_handle: # fill in your fediverse handle. E.g. "@username@domain.com"
   links:
     # The first element serves as the copyright owner's link
