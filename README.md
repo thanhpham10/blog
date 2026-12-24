@@ -1,28 +1,28 @@
 <!-- # thanhpham10 blog
 
-Blog CTF writeup — Jekyll + [Chirpy](https://github.com/cotes2020/jekyll-theme-chirpy), deploy lên GitHub Pages: https://thanhpham10.github.io/blog
+CTF writeup blog — Jekyll + [Chirpy](https://github.com/cotes2020/jekyll-theme-chirpy), deployed on GitHub Pages: https://thanhpham10.github.io/blog
 
-## Chạy local
+## Run locally
 ```bash
 bundle config set --local path vendor/bundle
 bundle install
 bundle exec jekyll s     # http://127.0.0.1:4000/blog/
 ```
 
-## Viết bài mới
-Nhanh: `tools/new-post.sh "Tên bài" "CTF,TenGiai" "web,sqli"` (tạo file với template WU sẵn).
+## New post
+Quick: `tools/new-post.sh "Title" "CTF,EventName" "web,sqli"` (creates a file from the writeup template).
 
-Hoặc thủ công:
-Tạo file `_posts/YYYY-MM-DD-ten-bai.md`:
+Or manually:
+Create file `_posts/YYYY-MM-DD-ten-bai.md`:
 ```yaml
 ---
-title: Tên bài
+title: Title
 date: 2026-12-24 10:00:00 +0700
-categories: [CTF, TenGiai]
+categories: [CTF, EventName]
 tags: [web, sqli]
 ---
 ```
-Ảnh để trong `assets/img/`. Push lên `main` là tự deploy.
+Put images in `assets/img/`. Pushing to `main` auto-deploys.
 
 ## Comments
-Dùng Giscus (GitHub Discussions). Cần cài app: https://github.com/apps/giscus cho repo `blog`. -->
+Uses Giscus (GitHub Discussions). Install the app: https://github.com/apps/giscus for the `blog` repo. -->

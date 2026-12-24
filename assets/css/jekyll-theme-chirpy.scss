@@ -1,0 +1,70 @@
+---
+---
+
+@use 'abstracts/variables' with (
+  $theme: '{{ site.theme_mode }}'
+);
+
+/* prettier-ignore */
+@use 'main
+{%- if jekyll.environment == 'production' -%}
+  .bundle
+{%- endif -%}
+';
+
+/* append your custom style below */
+
+/* ===== Custom effects ===== */
+#bg-particles {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+#reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  z-index: 9999;
+  background: linear-gradient(90deg, #00e5a0, #3b82f6);
+  box-shadow: 0 0 8px rgba(0, 229, 160, 0.7);
+  transition: width 0.1s linear;
+}
+
+/* let particles show through the page background */
+html, body, #main-wrapper, #main-wrapper > .container {
+  background: transparent !important;
+}
+
+/* fade-in on scroll */
+.fx-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.fx-reveal.fx-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* card hover lift */
+#post-list .card-wrapper .card,
+#access-tags a.post-tag,
+.post-tag {
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+#post-list .card-wrapper:hover .card {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 28px rgba(0, 229, 160, 0.18);
+  border-color: rgba(0, 229, 160, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-reveal { opacity: 1; transform: none; transition: none; }
+  #post-list .card-wrapper:hover .card { transform: none; }
+}

@@ -4,7 +4,4 @@ icon: fas fa-info-circle
 order: 4
 ---
 
-Xin chào, mình là **Pham Van Thanh**. Blog này dùng để ghi lại 1 số thứ linh tinh.
-
-<!-- > Chỉnh sửa trang này tại `_tabs/about.md`{: .filepath }.
-{: .prompt-tip } -->
+Hi, I'm **Pham Van Thanh**. This blog is where I write down CTF writeups and a few random things.
