@@ -4,7 +4,7 @@ icon: fas fa-info-circle
 order: 4
 ---
 
-Xin chào, mình là **thanhpham10**. Blog này dùng để ghi lại CTF writeup và các ghi chú khác.
+Xin chào, mình là **Pham Van Thanh**. Blog này dùng để ghi lại 1 số thứ linh tinh.
 
-> Chỉnh sửa trang này tại `_tabs/about.md`{: .filepath }.
-{: .prompt-tip }
+<!-- > Chỉnh sửa trang này tại `_tabs/about.md`{: .filepath }.
+{: .prompt-tip } -->
