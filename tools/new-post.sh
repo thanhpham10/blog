@@ -1,42 +1,98 @@
 #!/usr/bin/env bash
-# Usage: tools/new-post.sh "Title" [categories] [tags]
-# Ex:    tools/new-post.sh "Web - SQLi login bypass" "CTF,PicoCTF" "web,sqli"
+# Publish an existing Markdown file as a blog post.
+#
+# Usage: tools/new-post.sh <file.md> [categories] [tags]
+# Ex:    tools/new-post.sh ~/wu/sqli.md "CTF,PicoCTF" "web,sqli"
+#
+# What it does:
+#   1. Adds/updates the front matter (title, date, categories, tags)
+#   2. Renames + moves the file to _posts/YYYY-MM-DD-slug.md
+#   3. git add + commit + push  (blog auto-deploys)
+# Set NO_PUSH=1 to skip the push.
 set -e
 cd "$(dirname "$0")/.."
-title="${1:?Missing title. Ex: tools/new-post.sh \"Title\" \"CTF,EventName\" \"web,sqli\"}"
+
+src="${1:?Missing file. Usage: tools/new-post.sh <file.md> [categories] [tags]}"
 cats="${2:-CTF}"
 tags="${3:-}"
-slug=$(echo "$title" | iconv -f utf8 -t ascii//TRANSLIT 2>/dev/null | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')
-file="_posts/$(date +%F)-${slug}.md"
-[ -e "$file" ] && { echo "Already exists: $file"; exit 1; }
-cat > "$file" <<EOF
----
-title: "$title"
-date: $(date '+%F %T %z')
-categories: [${cats//,/, }]
-tags: [${tags//,/, }]
-toc: true
-comments: true
----
+[ -f "$src" ] || { echo "File not found: $src"; exit 1; }
+src=$(realpath "$src")
 
-## Challenge
+base=$(basename "$src" .md)
+now_date=$(date '+%F')
+now_full=$(date '+%F %T %z')
 
-- **Name:** 
-- **Event / Category:** 
-- **Points:** 
+# --- split existing front matter / body ---
+if [ "$(head -n1 "$src")" = "---" ]; then
+  end=$(awk 'NR>1 && /^---[ \t]*$/ {print NR; exit}' "$src")
+  [ -n "$end" ] || { echo "Front matter is not closed with ---"; exit 1; }
+  fm=$(sed -n "2,$((end-1))p" "$src")
+  body=$(sed -n "$((end+1)),\$p" "$src")
+else
+  fm=""
+  body=$(cat "$src")
+fi
 
-## Description
+get() { printf '%s\n' "$fm" | sed -n "s/^$1:[[:space:]]*//p" | head -n1 | sed -E 's/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/'; }
 
+title=$(get title)
+date_val=$(get date)
 
+# no title in front matter -> use first "# Heading", else file name
+if [ -z "$title" ]; then
+  h1=$(printf '%s\n' "$body" | grep -m1 -E '^# ' || true)
+  if [ -n "$h1" ]; then
+    title="${h1#\# }"
+    body=$(printf '%s\n' "$body" | awk 'BEGIN{d=0} !d && /^# /{d=1; next} {print}')
+  else
+    title="$base"
+  fi
+fi
+title="${title//\"/\'}"
+[ -n "$date_val" ] || date_val="$now_full"
+body=$(printf '%s\n' "$body" | sed '/./,$!d')   # drop leading blank lines
 
-## Solution
+# keep any other front matter lines (image, math, pin, ...)
+extra=$(printf '%s\n' "$fm" | grep -vE '^(title|date|categories|tags):' | grep -v '^[[:space:]]*$' || true)
 
+# --- file name ---
+slugify() {
+  printf '%s' "$1" | sed 's/đ/d/g; s/Đ/D/g' | iconv -f utf8 -t ascii//TRANSLIT 2>/dev/null \
+    | tr '[:upper:]' '[:lower:]' | sed -E "s/[^a-z0-9]+/-/g; s/^-|-\$//g"
+}
+slug=$(slugify "$title")
+[ -n "$slug" ] || slug=$(slugify "$base")
+[ -n "$slug" ] || slug="post"
+file_date="${date_val:0:10}"
+echo "$file_date" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || file_date="$now_date"
+dest="_posts/${file_date}-${slug}.md"
+[ -e "$dest" ] && [ "$src" != "$(realpath "$dest")" ] && { echo "Already exists: $dest"; exit 1; }
 
+# --- write post ---
+mkdir -p _posts
+tmp=$(mktemp)
+{
+  echo "---"
+  echo "title: \"$title\""
+  echo "date: $date_val"
+  echo "categories: [${cats//,/, }]"
+  echo "tags: [${tags//,/, }]"
+  [ -n "$extra" ] && echo "$extra"
+  echo "---"
+  echo
+  printf '%s\n' "$body"
+} > "$tmp"
+[ "$src" = "$(realpath "$dest")" ] || rm -f "$src"
+mv "$tmp" "$dest"
+echo "Created: $dest"
 
-## Flag
-
-\`\`\`
-flag{...}
-\`\`\`
-EOF
-echo "$file"
+# --- publish ---
+git add _posts assets
+git commit -m "Add post: $title" >/dev/null
+if [ -z "$NO_PUSH" ]; then
+  git pull --rebase -q
+  git push -q
+  echo "Pushed. Blog will update in ~1 minute."
+else
+  echo "NO_PUSH set: committed locally, not pushed."
+fi

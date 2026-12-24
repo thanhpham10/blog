@@ -9,20 +9,15 @@ bundle install
 bundle exec jekyll s     # http://127.0.0.1:4000/blog/
 ```
 
-## New post
-Quick: `tools/new-post.sh "Title" "CTF,EventName" "web,sqli"` (creates a file from the writeup template).
-
-Or manually:
-Create file `_posts/YYYY-MM-DD-ten-bai.md`:
-```yaml
----
-title: Title
-date: 2026-12-24 10:00:00 +0700
-categories: [CTF, EventName]
-tags: [web, sqli]
----
+## Publish a post
+Write a `.md` file anywhere, then:
+```bash
+tools/new-post.sh <file.md> "<categories>" "<tags>"
+# e.g.
+tools/new-post.sh ~/wu/sqli.md "CTF,PicoCTF" "web,sqli"
 ```
-Put images in `assets/img/`. Pushing to `main` auto-deploys.
+It adds the front matter, renames the file to `_posts/YYYY-MM-DD-slug.md`, then commits and pushes (blog auto-deploys).
+Images go in `assets/img/` (commit them before or together with the post).
 
 ## Comments
-Uses Giscus (GitHub Discussions). Install the app: https://github.com/apps/giscus for the `blog` repo. -->
+Uses Giscus (GitHub Discussions). Install the app: https://github.com/apps/giscus for the `blog` repo.
