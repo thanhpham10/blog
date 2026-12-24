@@ -151,8 +151,8 @@ def transform_inline(text: str) -> str:
     parts = re.split(r"(`+[^`]+`+)", text)
     for i in range(0, len(parts), 2):
         seg = parts[i]
-        # Obsidian highlights: ==text== -> <mark>text</mark>
-        seg = re.sub(r"==([^=\n]+)==", r"<mark>\1</mark>", seg)
+        # Obsidian highlights: ==text== -> <mark>text</mark> (avoid matching "a == b and c == d")
+        seg = re.sub(r"==(?=\S)([^=\n]*?\S)==", r"<mark>\1</mark>", seg)
         # Obsidian wikilinks (non-image): [[Target|Alias]] -> Alias, [[Target]] -> Target
         seg = re.sub(r"(?<!!)\[\[([^\]|]+)\|([^\]]+)\]\]", r"\2", seg)
         seg = re.sub(r"(?<!!)\[\[([^\]]+)\]\]", r"\1", seg)
@@ -170,6 +170,8 @@ active_callout = None  # e.g. "prompt-danger"
 def close_callout_if_active():
     global active_callout
     if active_callout:
+        while out and out[-1].strip() == ">":
+            out.pop()
         out.append(f"{{: .{active_callout} }}")
         active_callout = None
 
@@ -250,9 +252,9 @@ for line in body_lines:
             out.append(">")
             continue
 
-    # Check for fenced code block opener (``` or ~~~)
+    # Check for fenced code block opener (``` or ~~~); ignore single-line inline ```code```
     fm_fence = re.match(r"^([ \t]{0,3})(`{3,}|~{3,})(.*)$", content)
-    if fm_fence:
+    if fm_fence and (fm_fence.group(2) not in fm_fence.group(3)):
         indent, fence, rest = fm_fence.group(1), fm_fence.group(2), fm_fence.group(3).strip()
         fence_char = fence[0]
         fence_len = len(fence)
@@ -283,8 +285,11 @@ for line in body_lines:
     # Normal line (or normal blockquote line)
     if is_bq:
         transformed = transform_inline(content)
+        # Ensure blank quote line after a closing code fence inside blockquote
+        if out and re.match(r"^> (`{3,}|~{3,})$", out[-1]) and transformed.strip() != "":
+            out.append(">")
         # Preserve single-newline breaks inside callouts/blockquotes
-        if (
+        elif (
             active_callout
             and out
             and out[-1].startswith("> ")
