@@ -10,6 +10,9 @@ bundle exec jekyll s     # http://127.0.0.1:4000/blog/
 ```
 
 ## Viết bài mới
+Nhanh: `tools/new-post.sh "Tên bài" "CTF,TenGiai" "web,sqli"` (tạo file với template WU sẵn).
+
+Hoặc thủ công:
 Tạo file `_posts/YYYY-MM-DD-ten-bai.md`:
 ```yaml
 ---
