@@ -257,13 +257,61 @@ main > article {
 
 #post-list .card-wrapper.card,
 #categories .card,
-.post-navigation .btn,
 #related-posts .card {
   background: var(--glass-bg) !important;
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid var(--glass-border) !important;
   box-shadow: var(--glass-shadow), var(--glass-rim);
+}
+
+/* Post navigation (OLDER / NEWER) — 2 separate frosted glass cards */
+.post-navigation {
+  gap: 1rem;
+
+  .btn,
+  .btn.btn-outline-primary {
+    background: var(--glass-bg) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--glass-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--glass-shadow), var(--glass-rim) !important;
+    color: var(--tn-accent) !important;
+    padding: 0.9rem 1.25rem !important;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+
+    &::before {
+      color: #a1a1aa !important;
+      letter-spacing: 0.06em;
+    }
+
+    p {
+      color: inherit !important;
+      font-weight: 600;
+    }
+
+    &:not(.disabled):hover,
+    &:not(.disabled):focus-visible {
+      transform: translateY(-3px);
+      background: rgba(62, 207, 142, 0.12) !important;
+      border-color: rgba(62, 207, 142, 0.5) !important;
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.35),
+        0 0 20px rgba(62, 207, 142, 0.18),
+        var(--glass-rim) !important;
+      color: var(--tn-inline-color) !important;
+
+      &::before {
+        color: var(--tn-accent) !important;
+      }
+    }
+
+    &.disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+  }
 }
 
 #panel-wrapper section,
