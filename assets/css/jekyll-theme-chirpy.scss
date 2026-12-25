@@ -115,6 +115,23 @@ html {
   background-attachment: fixed !important;
 }
 
+/* Wider reading area on desktop */
+@media (min-width: 1200px) {
+  #main-wrapper > .container {
+    max-width: 1440px !important;
+  }
+
+  #main-wrapper main.col-xl-9 {
+    flex: 0 0 78% !important;
+    max-width: 78% !important;
+  }
+
+  #main-wrapper #panel-wrapper.col-xl-3 {
+    flex: 0 0 22% !important;
+    max-width: 22% !important;
+  }
+}
+
 /* Frosted glass reading surface for posts & pages */
 main > article.px-1,
 main > article {
