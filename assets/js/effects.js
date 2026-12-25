@@ -61,6 +61,17 @@
     box.appendChild(btn);
   });
 
+  /* ---------- Subtle glass spotlight on home cards ---------- */
+  if (!reduce) {
+    document.querySelectorAll('#post-list .card-wrapper.card').forEach(function (card) {
+      card.addEventListener('mousemove', function (e) {
+        var r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      });
+    });
+  }
+
   /* ---------- Connected particles background ---------- */
   if (reduce) return;
   var canvas = document.createElement('canvas');
@@ -100,7 +111,7 @@
   function frame() {
     if (!running) return;
     ctx.clearRect(0, 0, w, h);
-    var rgb = isDark() ? '52,211,153' : '16,185,129';
+    var rgb = isDark() ? '62,207,142' : '16,185,129';
     var i, j, p, q, dx, dy, d;
     for (i = 0; i < pts.length; i++) {
       p = pts[i];
