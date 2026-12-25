@@ -27,6 +27,40 @@
     targets.forEach(function (el) { el.classList.add('fx-reveal'); io.observe(el); });
   }
 
+  /* ---------- Collapsible long code blocks ---------- */
+  var MAX_CODE_HEIGHT = 420;
+  document.querySelectorAll("div[class^='language-']").forEach(function (box) {
+    var hl = box.querySelector('.highlight');
+    if (!hl || hl.scrollHeight <= MAX_CODE_HEIGHT) return;
+
+    var codeEl = hl.querySelector('.rouge-code pre') || hl.querySelector('pre');
+    var lineCount = codeEl ? codeEl.textContent.replace(/\n$/, '').split('\n').length : 0;
+
+    box.classList.add('code-collapsible', 'code-collapsed');
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-toggle-btn';
+    btn.setAttribute('aria-expanded', 'false');
+
+    function setLabel(expanded) {
+      btn.innerHTML = expanded
+        ? '<i class="fas fa-chevron-up"></i><span>Thu gọn</span>'
+        : '<i class="fas fa-chevron-down"></i><span>Mở rộng' +
+          (lineCount > 0 ? ' (' + lineCount + ' dòng)' : '') +
+          '</span>';
+    }
+    setLabel(false);
+
+    btn.addEventListener('click', function () {
+      var expanded = box.classList.toggle('code-collapsed') === false;
+      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      setLabel(expanded);
+    });
+
+    box.appendChild(btn);
+  });
+
   /* ---------- Connected particles background ---------- */
   if (reduce) return;
   var canvas = document.createElement('canvas');

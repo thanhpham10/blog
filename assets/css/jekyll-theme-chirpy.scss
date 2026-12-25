@@ -320,11 +320,238 @@ div[class^='language-'] {
     .gi { color: #9ece6a !important; background: rgba(158, 206, 106, 0.15) !important; }
     .gh, .gu { color: #7aa2f7 !important; font-weight: 600; }
   }
+
+  /* Collapsible long code blocks */
+  &.code-collapsible {
+    .highlight {
+      position: relative;
+      transition: max-height 0.35s ease;
+    }
+
+    &.code-collapsed .highlight {
+      max-height: 360px;
+      overflow: hidden;
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 84px;
+        background: linear-gradient(180deg, rgba(26, 27, 38, 0) 0%, #1a1b26 92%);
+        pointer-events: none;
+      }
+    }
+
+    .code-toggle-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      background: linear-gradient(180deg, #1a1b26 0%, #16161e 100%);
+      border: 0;
+      border-top: 1px solid rgba(122, 162, 247, 0.16);
+      color: #7aa2f7;
+      font-family: 'Be Vietnam Pro', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+
+      i {
+        font-size: 0.72rem;
+        transition: transform 0.2s ease;
+      }
+
+      &:hover {
+        background: rgba(122, 162, 247, 0.14);
+        color: #c0caf5;
+      }
+    }
+  }
+}
+
+/* ===== 1. Vietnamese Typography (Be Vietnam Pro) ===== */
+body,
+h1, h2, h3, h4, h5, h6,
+#sidebar .site-title,
+#sidebar .site-subtitle,
+#topbar,
+.post-content,
+.card-title,
+.card-text {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+.post-content h1,
+.post-content h2,
+.post-content h3 {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* ===== 3. Tokyo Night Site-wide Accents ===== */
+:root {
+  --tn-accent: #3b82f6;
+  --tn-accent-2: #00b884;
+  --tn-inline-bg: rgba(59, 130, 246, 0.1);
+  --tn-inline-border: rgba(59, 130, 246, 0.24);
+  --tn-inline-color: #2563eb;
+  --tn-table-head: rgba(59, 130, 246, 0.08);
+  --tn-table-hover: rgba(59, 130, 246, 0.05);
+}
+
+html[data-mode='dark'] {
+  --tn-accent: #7aa2f7;
+  --tn-accent-2: #00e5a0;
+  --tn-inline-bg: rgba(122, 162, 247, 0.13);
+  --tn-inline-border: rgba(122, 162, 247, 0.28);
+  --tn-inline-color: #7dcfff;
+  --tn-table-head: rgba(122, 162, 247, 0.12);
+  --tn-table-hover: rgba(122, 162, 247, 0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-mode='light']) {
+    --tn-accent: #7aa2f7;
+    --tn-accent-2: #00e5a0;
+    --tn-inline-bg: rgba(122, 162, 247, 0.13);
+    --tn-inline-border: rgba(122, 162, 247, 0.28);
+    --tn-inline-color: #7dcfff;
+    --tn-table-head: rgba(122, 162, 247, 0.12);
+    --tn-table-hover: rgba(122, 162, 247, 0.07);
+  }
+}
+
+/* Inline code pill */
+code.highlighter-rouge {
+  background: var(--tn-inline-bg) !important;
+  color: var(--tn-inline-color) !important;
+  border: 1px solid var(--tn-inline-border);
+  border-radius: 6px !important;
+  padding: 0.12rem 0.42rem !important;
+  font-size: 0.86em;
+  font-weight: 500;
+}
+
+/* Glassmorphism Callouts / Prompts */
+blockquote[class^='prompt-'] {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--glass-shadow);
+
+  &.prompt-info { border-left: 4px solid #7aa2f7 !important; }
+  &.prompt-tip { border-left: 4px solid #00e5a0 !important; }
+  &.prompt-warning { border-left: 4px solid #e0af68 !important; }
+  &.prompt-danger { border-left: 4px solid #f7768e !important; }
+}
+
+/* Tables */
+.table-wrapper {
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+  box-shadow: var(--glass-shadow);
+
+  > table {
+    margin-bottom: 0 !important;
+
+    thead {
+      background: var(--tn-table-head);
+    }
+
+    tbody tr {
+      transition: background-color 0.18s ease;
+
+      &:hover {
+        background: var(--tn-table-hover) !important;
+      }
+    }
+  }
+}
+
+/* Sidebar & TOC active accents */
+#sidebar ul li.nav-item.active .nav-link {
+  background: linear-gradient(90deg, rgba(122, 162, 247, 0.18), rgba(0, 229, 160, 0.08)) !important;
+  border-left: 3px solid var(--tn-accent-2);
+  color: var(--tn-accent) !important;
+}
+
+#toc-wrapper ul .is-active-link {
+  color: var(--tn-accent) !important;
+  font-weight: 600;
+
+  &::before {
+    background-color: var(--tn-accent-2) !important;
+    box-shadow: 0 0 8px var(--tn-accent-2);
+  }
+}
+
+#back-to-top {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border) !important;
+
+  &:hover {
+    border-color: var(--tn-accent) !important;
+    box-shadow: 0 0 16px rgba(122, 162, 247, 0.35);
+  }
+}
+
+/* ===== 5. Home Post Cards & Tag Pills ===== */
+#post-list .card-wrapper .card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px !important;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(180deg, #00e5a0 0%, #7aa2f7 100%);
+    opacity: 0.55;
+    transition: width 0.25s ease, opacity 0.25s ease;
+  }
+}
+
+#post-list .card-wrapper:hover .card::before {
+  width: 5px;
+  opacity: 1;
+}
+
+#access-tags a.post-tag,
+.post-tag {
+  border-radius: 999px !important;
+  padding: 0.22rem 0.72rem !important;
+  background: var(--glass-bg) !important;
+  border: 1px solid var(--glass-border) !important;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: var(--tn-accent) !important;
+    color: var(--tn-accent) !important;
+    box-shadow: 0 4px 14px rgba(122, 162, 247, 0.25);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fx-reveal { opacity: 1; transform: none; transition: none; }
   #post-list .card-wrapper:hover .card,
   #avatar:hover,
-  div[class^='language-'] .code-header button:hover { transform: none; }
+  div[class^='language-'] .code-header button:hover,
+  #access-tags a.post-tag:hover,
+  .post-tag:hover { transform: none; }
 }
