@@ -94,16 +94,7 @@
       { title: 'Categories', meta: 'Browse by category', icon: 'fas fa-stream', url: base + '/categories/' },
       { title: 'Tags', meta: 'Browse by tag', icon: 'fas fa-tags', url: base + '/tags/' },
       { title: 'Archives', meta: 'Browse timeline', icon: 'fas fa-archive', url: base + '/archives/' },
-      { title: 'About', meta: 'About this blog', icon: 'fas fa-info-circle', url: base + '/about/' },
-      {
-        title: 'Toggle Theme',
-        meta: 'Switch Dark / Light mode',
-        icon: 'fas fa-adjust',
-        action: function () {
-          var toggleBtn = document.querySelector('#mode-toggle, button[aria-label="Switch Mode"]');
-          if (toggleBtn) toggleBtn.click();
-        }
-      }
+      { title: 'About', meta: 'About this blog', icon: 'fas fa-info-circle', url: base + '/about/' }
     ];
 
     var overlay = document.createElement('div');
