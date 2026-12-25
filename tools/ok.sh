@@ -311,15 +311,130 @@ CALLOUT_MAP = {
 }
 
 LANG_ALIAS = {
-    "assembly": "nasm",
+    # C / C++ / C# / F# / Objective-C
     "c++": "cpp",
+    "cxx": "cpp",
+    "cc": "cpp",
+    "hpp": "cpp",
+    "hh": "cpp",
     "c#": "csharp",
+    "cs": "csharp",
+    "f#": "fsharp",
+    "fs": "fsharp",
+    "objc": "objective_c",
+    "obj-c": "objective_c",
+    "objective-c": "objective_c",
+    "objectivec": "objective_c",
+    # Assembly / CTF / Debugger
+    "assembly": "nasm",
+    "asm": "nasm",
+    "x86": "nasm",
+    "x86asm": "nasm",
+    "x86_64": "nasm",
+    "intel": "nasm",
+    "gdb": "console",
+    "pwndbg": "console",
+    "gef": "console",
+    "lldb": "console",
+    # Shell / Terminal / Windows
+    "shell-session": "console",
+    "shell_session": "console",
+    "shellsession": "console",
+    "terminal": "console",
+    "term": "console",
+    "ps": "powershell",
+    "ps1": "powershell",
+    "pwsh": "powershell",
+    "posh": "powershell",
+    "bat": "batchfile",
+    "batch": "batchfile",
+    "cmd": "batchfile",
+    "dos": "batchfile",
+    "dosbatch": "batchfile",
+    # Python / JS / TS / Web
+    "py": "python",
+    "py3": "python",
+    "python3": "python",
+    "js": "javascript",
+    "node": "javascript",
+    "nodejs": "javascript",
+    "mjs": "javascript",
+    "cjs": "javascript",
+    "ts": "typescript",
+    "mts": "typescript",
+    "cts": "typescript",
+    "htm": "html",
+    "xhtml": "html",
+    "svg": "xml",
+    "svelte": "html",
+    "jsonc": "json",
+    "json5": "json",
+    # Systems / JVM / Scripting
+    "rs": "rust",
+    "rb": "ruby",
+    "kt": "kotlin",
+    "kts": "kotlin",
+    "golang": "go",
+    "vbnet": "vb",
+    "vb.net": "vb",
+    "pl": "perl",
+    # DevOps / Config / Data / Docs
+    "yml": "yaml",
+    "dockerfile": "docker",
+    "makefile": "make",
+    "mk": "make",
+    "env": "ini",
+    "dotenv": "ini",
+    "conf": "ini",
+    "cfg": "ini",
+    "config": "ini",
+    "md": "markdown",
+    "mkd": "markdown",
+    "latex": "tex",
+    "mysql": "sql",
+    "postgres": "sql",
+    "postgresql": "sql",
+    "psql": "sql",
+    "sqlite": "sql",
+    "sqlite3": "sql",
+    "txt": "plaintext",
+    "plain": "plaintext",
+    "text": "plaintext",
+    "none": "plaintext",
+    "no-highlight": "plaintext",
+    "nohighlight": "plaintext",
+    "output": "plaintext",
+    "log": "plaintext",
+    "raw": "plaintext",
 }
 
 def is_valid_lang(token: str) -> bool:
     if not token:
         return True
     return bool(re.match(r"^[A-Za-z0-9_+#.-]{1,25}$", token))
+
+def normalize_lang(token: str) -> str:
+    lower = token.strip().lower()
+    return LANG_ALIAS.get(lower, lower) if lower else ""
+
+def parse_fence_info(rest: str) -> tuple[bool, str, str | None]:
+    """Parse Obsidian fence info string -> (is_valid, rouge_lang, optional_filename)."""
+    if not rest:
+        return True, "", None
+    if is_valid_lang(rest):
+        return True, normalize_lang(rest), None
+    # Support Obsidian fence metadata like: python title="solve.py", cpp {1-3}, bash ln
+    parts = rest.split(None, 1)
+    first, meta = parts[0], parts[1].strip()
+    if is_valid_lang(first) and re.search(
+        r'(?:^|\s)(?:title|file|hl_lines|ln|line-numbers|fold)(?:=|:|\s|$)|\{[0-9,\s-]+\}',
+        meta,
+        re.IGNORECASE,
+    ):
+        fm = re.search(r'(?:title|file)\s*[:=]\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s]+))', meta, re.IGNORECASE)
+        filename = (fm.group(1) or fm.group(2) or fm.group(3)) if fm else None
+        return True, normalize_lang(first), filename
+    return False, "plaintext", None
 
 math_detected = False
 
@@ -422,6 +537,7 @@ in_fence = False
 fence_char = ""
 fence_len = 0
 fence_in_bq = False
+fence_filename: str | None = None
 in_comment = False
 in_math_block = False
 active_callout: str | None = None      # e.g. "prompt-danger"
@@ -462,10 +578,11 @@ for line in body_lines:
             bq_m = re.match(r"^>[ \t]?(.*)$", line)
             if not bq_m:
                 # Blockquote ended without closing fence -> close fence first
-                if in_collapsible:
-                    out.append(fence_char * fence_len)
-                else:
-                    out.append(f"> {fence_char * fence_len}")
+                close_p = "" if in_collapsible else "> "
+                out.append(f"{close_p}{fence_char * fence_len}")
+                if fence_filename:
+                    out.append(f'{close_p}{{: file="{fence_filename}" }}')
+                    fence_filename = None
                 in_fence = False
                 fence_in_bq = False
                 close_callout_if_active()
@@ -473,7 +590,11 @@ for line in body_lines:
             else:
                 inner = bq_m.group(1)
                 if re.match(rf"^[ \t]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", inner):
-                    out.append((fence_char * fence_len) if in_collapsible else f"> {fence_char * fence_len}")
+                    close_p = "" if in_collapsible else "> "
+                    out.append(f"{close_p}{fence_char * fence_len}")
+                    if fence_filename:
+                        out.append(f'{close_p}{{: file="{fence_filename}" }}')
+                        fence_filename = None
                     in_fence = False
                     fence_in_bq = False
                 else:
@@ -485,6 +606,9 @@ for line in body_lines:
         else:
             if re.match(rf"^[ \t]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line):
                 out.append(fence_char * fence_len)
+                if fence_filename:
+                    out.append(f'{{: file="{fence_filename}" }}')
+                    fence_filename = None
                 in_fence = False
             else:
                 out.append(line)
@@ -595,13 +719,13 @@ for line in body_lines:
                 out.append("")
             prefix = ""
 
-        if is_valid_lang(rest):
-            lower = rest.lower()
-            lang = LANG_ALIAS.get(lower, lower) if rest else ""
+        valid_lang, lang, fence_filename = parse_fence_info(rest)
+        if valid_lang:
             out.append(f"{prefix}{fence}{lang}")
         else:
             # Text accidentally placed on the same line as ``` -> move to next line
-            out.append(f"{prefix}{fence}text")
+            fence_filename = None
+            out.append(f"{prefix}{fence}plaintext")
             out.append(f"{prefix}{rest}")
         continue
 
@@ -634,10 +758,16 @@ for line in body_lines:
 
 # Close any unclosed fence or callout at EOF
 if in_fence:
-    out.append(("> " if (fence_in_bq and not in_collapsible) else "") + (fence_char * fence_len))
+    close_p = "> " if (fence_in_bq and not in_collapsible) else ""
+    out.append(f"{close_p}{fence_char * fence_len}")
+    if fence_filename:
+        out.append(f'{close_p}{{: file="{fence_filename}" }}')
+        fence_filename = None
 close_callout_if_active()
 
-# Protect Liquid syntax ({{ or {%) inside fenced code blocks (e.g. SSTI/Jinja2 payloads)
+# Auto-detect interactive terminal sessions (-> console) & protect Liquid syntax ({{ / {%) in code blocks
+SHELL_LANGS = {"bash", "sh", "shell", "zsh"}
+PROMPT_RE = re.compile(r"^(?:[A-Za-z0-9_.-]+@[A-Za-z0-9_.~-]+:[^\s]*[$#]\s+|[$]\s+\S|\(gdb\)\s+|pwndbg>\s+|gef➤\s+)")
 final_out: list[str] = []
 idx = 0
 while idx < len(out):
@@ -646,6 +776,7 @@ while idx < len(out):
     if m_open:
         bq_p = m_open.group(1) or ""
         f_tok = m_open.group(2)
+        f_lang = m_open.group(3).strip()
         f_ch = f_tok[0]
         f_ln = len(f_tok)
         block = [ln]
@@ -657,6 +788,13 @@ while idx < len(out):
                 idx += 1
                 break
             idx += 1
+        if f_lang.lower() in SHELL_LANGS and len(block) > 2:
+            inner_lines = [
+                (l[len(bq_p):] if bq_p and l.startswith(bq_p) else l)
+                for l in block[1:-1]
+            ]
+            if any(PROMPT_RE.match(l) for l in inner_lines):
+                block[0] = f"{bq_p}{f_tok}console"
         joined = "\n".join(block)
         if ("{{" in joined or "{%" in joined) and "{% raw %}" not in joined:
             final_out.append(f"{bq_p}{{% raw %}}")

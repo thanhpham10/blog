@@ -29,11 +29,28 @@ module ObsidianCompat
   }.freeze
 
   LANG_ALIAS = {
-    'assembly' => 'nasm',
-    'c++' => 'cpp',
-    'c#' => 'csharp',
-    'plaintext' => 'text',
-    'plain' => 'text'
+    'c++' => 'cpp', 'cxx' => 'cpp', 'cc' => 'cpp', 'hpp' => 'cpp', 'hh' => 'cpp',
+    'c#' => 'csharp', 'cs' => 'csharp',
+    'f#' => 'fsharp', 'fs' => 'fsharp',
+    'objc' => 'objective_c', 'obj-c' => 'objective_c', 'objective-c' => 'objective_c', 'objectivec' => 'objective_c',
+    'assembly' => 'nasm', 'asm' => 'nasm', 'x86' => 'nasm', 'x86asm' => 'nasm', 'x86_64' => 'nasm', 'intel' => 'nasm',
+    'gdb' => 'console', 'pwndbg' => 'console', 'gef' => 'console', 'lldb' => 'console',
+    'shell-session' => 'console', 'shell_session' => 'console', 'shellsession' => 'console', 'terminal' => 'console', 'term' => 'console',
+    'ps' => 'powershell', 'ps1' => 'powershell', 'pwsh' => 'powershell', 'posh' => 'powershell',
+    'bat' => 'batchfile', 'batch' => 'batchfile', 'cmd' => 'batchfile', 'dos' => 'batchfile', 'dosbatch' => 'batchfile',
+    'py' => 'python', 'py3' => 'python', 'python3' => 'python',
+    'js' => 'javascript', 'node' => 'javascript', 'nodejs' => 'javascript', 'mjs' => 'javascript', 'cjs' => 'javascript',
+    'ts' => 'typescript', 'mts' => 'typescript', 'cts' => 'typescript',
+    'htm' => 'html', 'xhtml' => 'html', 'svg' => 'xml', 'svelte' => 'html',
+    'jsonc' => 'json', 'json5' => 'json',
+    'rs' => 'rust', 'rb' => 'ruby', 'kt' => 'kotlin', 'kts' => 'kotlin', 'golang' => 'go',
+    'vbnet' => 'vb', 'vb.net' => 'vb', 'pl' => 'perl',
+    'yml' => 'yaml', 'dockerfile' => 'docker', 'makefile' => 'make', 'mk' => 'make',
+    'env' => 'ini', 'dotenv' => 'ini', 'conf' => 'ini', 'cfg' => 'ini', 'config' => 'ini',
+    'md' => 'markdown', 'mkd' => 'markdown', 'latex' => 'tex',
+    'mysql' => 'sql', 'postgres' => 'sql', 'postgresql' => 'sql', 'psql' => 'sql', 'sqlite' => 'sql', 'sqlite3' => 'sql',
+    'txt' => 'plaintext', 'plain' => 'plaintext', 'text' => 'plaintext', 'none' => 'plaintext',
+    'no-highlight' => 'plaintext', 'nohighlight' => 'plaintext', 'output' => 'plaintext', 'log' => 'plaintext', 'raw' => 'plaintext'
   }.freeze
 
   def self.valid_lang?(token)
