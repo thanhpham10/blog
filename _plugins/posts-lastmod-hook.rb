@@ -16,7 +16,8 @@ Jekyll::Hooks.register :site, :post_read do |site|
 
     if added_date && !added_date.empty?
       begin
-        post.data['date'] = Time.parse(added_date)
+        # Clamp to site.time so minor clock skew doesn't cause Jekyll (future: false) to skip writing the post
+        post.data['date'] = [Time.parse(added_date), site.time].min
       rescue ArgumentError
         # Keep front matter date if parsing fails
       end
