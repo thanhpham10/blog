@@ -100,7 +100,7 @@
   function frame() {
     if (!running) return;
     ctx.clearRect(0, 0, w, h);
-    var rgb = isDark() ? '122,162,247' : '59,130,246';
+    var rgb = isDark() ? '52,211,153' : '16,185,129';
     var i, j, p, q, dx, dy, d;
     for (i = 0; i < pts.length; i++) {
       p = pts[i];
