@@ -312,6 +312,8 @@ CALLOUT_MAP = {
 
 LANG_ALIAS = {
     "assembly": "nasm",
+    "c++": "cpp",
+    "c#": "csharp",
 }
 
 def is_valid_lang(token: str) -> bool:
@@ -594,7 +596,8 @@ for line in body_lines:
             prefix = ""
 
         if is_valid_lang(rest):
-            lang = LANG_ALIAS.get(rest.lower(), rest) if rest else ""
+            lower = rest.lower()
+            lang = LANG_ALIAS.get(lower, lower) if rest else ""
             out.append(f"{prefix}{fence}{lang}")
         else:
             # Text accidentally placed on the same line as ``` -> move to next line
