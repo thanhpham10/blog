@@ -82,6 +82,186 @@
     });
   }
 
+  /* ---------- Ctrl+K / Cmd+K Command Palette ---------- */
+  (function initCmdPalette() {
+    var base = (location.pathname.indexOf('/blog/') === 0 || location.pathname === '/blog') ? '/blog' : '';
+    var postsCache = null;
+    var activeIdx = 0;
+    var currentItems = [];
+
+    var quickActions = [
+      { title: 'Trang chủ', meta: 'Đi tới Home', icon: 'fas fa-home', url: base + '/' },
+      { title: 'Categories', meta: 'Xem theo chuyên mục', icon: 'fas fa-stream', url: base + '/categories/' },
+      { title: 'Tags', meta: 'Xem theo thẻ', icon: 'fas fa-tags', url: base + '/tags/' },
+      { title: 'Archives', meta: 'Lưu trữ theo thời gian', icon: 'fas fa-archive', url: base + '/archives/' },
+      { title: 'About', meta: 'Giới thiệu', icon: 'fas fa-info-circle', url: base + '/about/' },
+      {
+        title: 'Đổi chế độ Sáng / Tối',
+        meta: 'Chuyển Dark / Light mode',
+        icon: 'fas fa-adjust',
+        action: function () {
+          var toggleBtn = document.querySelector('#mode-toggle, button[aria-label="Switch Mode"]');
+          if (toggleBtn) toggleBtn.click();
+        }
+      }
+    ];
+
+    var overlay = document.createElement('div');
+    overlay.id = 'cmd-palette';
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.innerHTML =
+      '<div class="cmd-box" role="dialog" aria-modal="true" aria-label="Quick Search">' +
+        '<div class="cmd-input-wrap">' +
+          '<i class="fas fa-search"></i>' +
+          '<input type="text" class="cmd-input" placeholder="Tìm bài viết hoặc lệnh nhanh..." autocomplete="off" />' +
+          '<kbd class="cmd-kbd">ESC</kbd>' +
+        '</div>' +
+        '<div class="cmd-list" role="listbox"></div>' +
+        '<div class="cmd-footer">' +
+          '<span><kbd>↑</kbd><kbd>↓</kbd> chọn</span>' +
+          '<span><kbd>↵</kbd> mở</span>' +
+          '<span><kbd>Ctrl</kbd>+<kbd>K</kbd> đóng/mở</span>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    var input = overlay.querySelector('.cmd-input');
+    var listEl = overlay.querySelector('.cmd-list');
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function loadPosts() {
+      if (postsCache !== null) return Promise.resolve(postsCache);
+      return fetch(base + '/assets/js/data/search.json')
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (data) {
+          postsCache = Array.isArray(data) ? data : [];
+          return postsCache;
+        })
+        .catch(function () {
+          postsCache = [];
+          return postsCache;
+        });
+    }
+
+    function render(query) {
+      var q = (query || '').trim().toLowerCase();
+      var items = [];
+      if (postsCache && postsCache.length) {
+        postsCache.forEach(function (p) {
+          var hay = ((p.title || '') + ' ' + (p.categories || '') + ' ' + (p.tags || '') + ' ' + (p.snippet || '')).toLowerCase();
+          if (!q || hay.indexOf(q) !== -1) {
+            items.push({
+              title: p.title || 'Untitled',
+              meta: [p.categories, p.date ? p.date.slice(0, 10) : ''].filter(Boolean).join(' • '),
+              icon: 'far fa-file-alt',
+              url: p.url
+            });
+          }
+        });
+      }
+      quickActions.forEach(function (a) {
+        if (!q || (a.title + ' ' + a.meta).toLowerCase().indexOf(q) !== -1) {
+          items.push(a);
+        }
+      });
+
+      currentItems = items.slice(0, 10);
+      activeIdx = 0;
+
+      if (!currentItems.length) {
+        listEl.innerHTML = '<div class="cmd-empty">Không tìm thấy kết quả phù hợp.</div>';
+        return;
+      }
+
+      listEl.innerHTML = currentItems.map(function (it, idx) {
+        return (
+          '<button type="button" class="cmd-item' + (idx === 0 ? ' is-active' : '') + '" data-idx="' + idx + '">' +
+            '<i class="' + escapeHtml(it.icon) + '"></i>' +
+            '<span class="cmd-item-text">' +
+              '<span class="cmd-item-title">' + escapeHtml(it.title) + '</span>' +
+              (it.meta ? '<span class="cmd-item-meta">' + escapeHtml(it.meta) + '</span>' : '') +
+            '</span>' +
+          '</button>'
+        );
+      }).join('');
+    }
+
+    function updateActive() {
+      var btns = listEl.querySelectorAll('.cmd-item');
+      btns.forEach(function (b, i) {
+        b.classList.toggle('is-active', i === activeIdx);
+      });
+      if (btns[activeIdx]) btns[activeIdx].scrollIntoView({ block: 'nearest' });
+    }
+
+    function execute(idx) {
+      var item = currentItems[idx];
+      if (!item) return;
+      close();
+      if (item.action) {
+        item.action();
+      } else if (item.url) {
+        location.href = item.url;
+      }
+    }
+
+    function open() {
+      overlay.classList.add('is-open');
+      overlay.setAttribute('aria-hidden', 'false');
+      input.value = '';
+      render('');
+      input.focus();
+      loadPosts().then(function () {
+        if (overlay.classList.contains('is-open')) render(input.value);
+      });
+    }
+
+    function close() {
+      overlay.classList.remove('is-open');
+      overlay.setAttribute('aria-hidden', 'true');
+    }
+
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) close();
+      var btn = e.target.closest('.cmd-item');
+      if (btn) execute(parseInt(btn.getAttribute('data-idx'), 10));
+    });
+
+    input.addEventListener('input', function () { render(input.value); });
+
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentItems.length) { activeIdx = (activeIdx + 1) % currentItems.length; updateActive(); }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentItems.length) { activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length; updateActive(); }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        execute(activeIdx);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (overlay.classList.contains('is-open')) close(); else open();
+      } else if (e.key === 'Escape' && overlay.classList.contains('is-open')) {
+        close();
+      }
+    });
+  })();
+
   /* ---------- Connected particles background ---------- */
   if (reduce) return;
   var canvas = document.createElement('canvas');
