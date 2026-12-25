@@ -36,8 +36,8 @@
   transition: width 0.1s linear;
 }
 
-/* let particles show through the page background */
-html, body, #main-wrapper, #main-wrapper > .container {
+/* let particles show through over the ambient html gradient */
+body, #main-wrapper, #main-wrapper > .container {
   background: transparent !important;
 }
 
@@ -64,30 +64,74 @@ html, body, #main-wrapper, #main-wrapper > .container {
   border-color: rgba(0, 229, 160, 0.5);
 }
 
-/* ===== Glassmorphism Theme ===== */
+/* ===== Ambient Gradient & Glassmorphism Theme ===== */
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-sidebar: rgba(246, 248, 252, 0.72);
-  --glass-bg-topbar: rgba(255, 255, 255, 0.65);
+  --ambient-base: #f6f8fc;
+  --ambient-gradient:
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(59, 130, 246, 0.12), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 12%, rgba(0, 200, 150, 0.1), transparent 58%);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-article: rgba(255, 255, 255, 0.84);
+  --glass-bg-sidebar: rgba(246, 248, 252, 0.76);
+  --glass-bg-topbar: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(15, 23, 42, 0.08);
-  --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.08);
+  --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.07);
 }
 
 html[data-mode='dark'] {
-  --glass-bg: rgba(24, 26, 36, 0.66);
-  --glass-bg-sidebar: rgba(20, 22, 31, 0.72);
-  --glass-bg-topbar: rgba(20, 22, 31, 0.65);
-  --glass-border: rgba(122, 162, 247, 0.14);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.36);
+  --ambient-base: #0f111a;
+  --ambient-gradient:
+    radial-gradient(ellipse 80% 55% at 18% 0%, rgba(122, 162, 247, 0.16), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(0, 229, 160, 0.11), transparent 58%),
+    radial-gradient(ellipse 60% 45% at 50% 100%, rgba(187, 154, 247, 0.09), transparent 62%);
+  --glass-bg: rgba(24, 26, 36, 0.68);
+  --glass-bg-article: rgba(22, 24, 34, 0.82);
+  --glass-bg-sidebar: rgba(18, 20, 30, 0.76);
+  --glass-bg-topbar: rgba(18, 20, 30, 0.72);
+  --glass-border: rgba(122, 162, 247, 0.15);
+  --glass-shadow: 0 10px 36px rgba(0, 0, 0, 0.4);
 }
 
 @media (prefers-color-scheme: dark) {
   html:not([data-mode='light']) {
-    --glass-bg: rgba(24, 26, 36, 0.66);
-    --glass-bg-sidebar: rgba(20, 22, 31, 0.72);
-    --glass-bg-topbar: rgba(20, 22, 31, 0.65);
-    --glass-border: rgba(122, 162, 247, 0.14);
-    --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.36);
+    --ambient-base: #0f111a;
+    --ambient-gradient:
+      radial-gradient(ellipse 80% 55% at 18% 0%, rgba(122, 162, 247, 0.16), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 88% 10%, rgba(0, 229, 160, 0.11), transparent 58%),
+      radial-gradient(ellipse 60% 45% at 50% 100%, rgba(187, 154, 247, 0.09), transparent 62%);
+    --glass-bg: rgba(24, 26, 36, 0.68);
+    --glass-bg-article: rgba(22, 24, 34, 0.82);
+    --glass-bg-sidebar: rgba(18, 20, 30, 0.76);
+    --glass-bg-topbar: rgba(18, 20, 30, 0.72);
+    --glass-border: rgba(122, 162, 247, 0.15);
+    --glass-shadow: 0 10px 36px rgba(0, 0, 0, 0.4);
+  }
+}
+
+html {
+  min-height: 100%;
+  background-color: var(--ambient-base) !important;
+  background-image: var(--ambient-gradient) !important;
+  background-attachment: fixed !important;
+}
+
+/* Frosted glass reading surface for posts & pages */
+main > article {
+  background: var(--glass-bg-article);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  box-shadow: var(--glass-shadow);
+  padding: 1.65rem 2rem !important;
+  margin-top: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 767.98px) {
+  main > article {
+    padding: 1.15rem 1rem !important;
+    border-radius: 12px;
   }
 }
 

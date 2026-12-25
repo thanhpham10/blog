@@ -80,11 +80,11 @@
     w = window.innerWidth; h = window.innerHeight;
     canvas.width = w * dpr; canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var n = Math.min(90, Math.floor((w * h) / 18000));
+    var n = Math.min(48, Math.floor((w * h) / 34000));
     pts = [];
     for (var i = 0; i < n; i++) {
       pts.push({ x: Math.random() * w, y: Math.random() * h,
-                 vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4 });
+                 vx: (Math.random() - 0.5) * 0.24, vy: (Math.random() - 0.5) * 0.24 });
     }
   }
   window.addEventListener('resize', resize);
@@ -100,7 +100,7 @@
   function frame() {
     if (!running) return;
     ctx.clearRect(0, 0, w, h);
-    var rgb = isDark() ? '0,229,160' : '37,99,235';
+    var rgb = isDark() ? '122,162,247' : '59,130,246';
     var i, j, p, q, dx, dy, d;
     for (i = 0; i < pts.length; i++) {
       p = pts[i];
@@ -108,23 +108,23 @@
       if (p.x < 0 || p.x > w) p.vx *= -1;
       if (p.y < 0 || p.y > h) p.vy *= -1;
       dx = p.x - mouse.x; dy = p.y - mouse.y; d = Math.sqrt(dx * dx + dy * dy);
-      if (d < MOUSE_R && d > 0) { p.x += (dx / d) * 1.2; p.y += (dy / d) * 1.2; }
+      if (d < MOUSE_R && d > 0) { p.x += (dx / d) * 0.7; p.y += (dy / d) * 0.7; }
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(' + rgb + ',0.7)';
+      ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(' + rgb + ',0.38)';
       ctx.fill();
       for (j = i + 1; j < pts.length; j++) {
         q = pts[j]; dx = p.x - q.x; dy = p.y - q.y; d = Math.sqrt(dx * dx + dy * dy);
         if (d < LINK) {
-          ctx.strokeStyle = 'rgba(' + rgb + ',' + (0.35 * (1 - d / LINK)) + ')';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(' + rgb + ',' + (0.16 * (1 - d / LINK)) + ')';
+          ctx.lineWidth = 0.9;
           ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
         }
       }
       // connect to mouse
       dx = p.x - mouse.x; dy = p.y - mouse.y; d = Math.sqrt(dx * dx + dy * dy);
-      if (d < MOUSE_R * 1.3) {
-        ctx.strokeStyle = 'rgba(' + rgb + ',' + (0.5 * (1 - d / (MOUSE_R * 1.3))) + ')';
+      if (d < MOUSE_R * 1.25) {
+        ctx.strokeStyle = 'rgba(' + rgb + ',' + (0.24 * (1 - d / (MOUSE_R * 1.25))) + ')';
         ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
       }
     }
