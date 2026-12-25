@@ -82,6 +82,57 @@
     });
   }
 
+  /* ---------- Home post sort bar (Mới nhất / Cũ nhất / A–Z) ---------- */
+  (function initPostSort() {
+    var list = document.getElementById('post-list');
+    if (!list) return;
+    var cards = Array.prototype.slice.call(list.querySelectorAll(':scope > article.card-wrapper.card'));
+    if (cards.length < 2) return;
+
+    var items = cards.map(function (el, idx) {
+      var titleEl = el.querySelector('.card-title');
+      return {
+        el: el,
+        idx: idx,
+        pinned: !!el.querySelector('.fa-thumbtack'),
+        title: titleEl ? titleEl.textContent.trim() : ''
+      };
+    });
+
+    var bar = document.createElement('div');
+    bar.className = 'post-sort-bar';
+    bar.innerHTML =
+      '<span class="post-sort-label"><i class="fas fa-sliders-h"></i><span>Sắp xếp</span></span>' +
+      '<div class="post-sort-group" role="group" aria-label="Sắp xếp bài viết">' +
+        '<button type="button" class="post-sort-btn is-active" data-sort="newest">Mới nhất</button>' +
+        '<button type="button" class="post-sort-btn" data-sort="oldest">Cũ nhất</button>' +
+        '<button type="button" class="post-sort-btn" data-sort="az">A–Z</button>' +
+      '</div>';
+    list.parentNode.insertBefore(bar, list);
+
+    function applySort(mode) {
+      var sorted = items.slice().sort(function (a, b) {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        if (mode === 'oldest') return b.idx - a.idx;
+        if (mode === 'az') return a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' });
+        return a.idx - b.idx;
+      });
+      sorted.forEach(function (it) {
+        it.el.classList.add('fx-in');
+        list.appendChild(it.el);
+      });
+      bar.querySelectorAll('.post-sort-btn').forEach(function (btn) {
+        btn.classList.toggle('is-active', btn.getAttribute('data-sort') === mode);
+      });
+    }
+
+    bar.addEventListener('click', function (e) {
+      var btn = e.target.closest('.post-sort-btn');
+      if (!btn) return;
+      applySort(btn.getAttribute('data-sort'));
+    });
+  })();
+
   /* ---------- Ctrl+K / Cmd+K Command Palette ---------- */
   (function initCmdPalette() {
     var base = (location.pathname.indexOf('/blog/') === 0 || location.pathname === '/blog') ? '/blog' : '';
