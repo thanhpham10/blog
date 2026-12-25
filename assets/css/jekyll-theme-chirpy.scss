@@ -386,6 +386,18 @@ div[class^='language-'] {
     .gd { color: #f7768e !important; background: rgba(247, 118, 142, 0.15) !important; }
     .gi { color: #9ece6a !important; background: rgba(158, 206, 106, 0.15) !important; }
     .gh, .gu { color: #7aa2f7 !important; font-weight: 600; }
+    /* Console / Terminal session: prompt vs command vs output */
+    .gp { color: #00e5a0 !important; font-weight: 600; user-select: none; }
+    .go { color: #7f87a8 !important; }
+    .gt { color: #f7768e !important; }
+  }
+
+  &.language-console,
+  &.language-terminal {
+    .highlight pre {
+      padding-left: 1.15rem !important;
+      padding-right: 1.15rem !important;
+    }
   }
 
   /* Collapsible long code blocks */

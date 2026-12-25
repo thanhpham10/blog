@@ -360,7 +360,10 @@ module ObsidianCompat
     end
     close_callout.call
 
-    # Protect Liquid syntax ({{ or {%) inside fenced code blocks unless already wrapped
+    # Protect Liquid syntax ({{ or {%) inside fenced code blocks unless already wrapped,
+    # and auto-switch bash/sh/shell/zsh blocks containing terminal prompts to `console`
+    shell_langs = %w[bash sh shell zsh].freeze
+    prompt_re = /\A(?:[A-Za-z0-9_.-]+@[A-Za-z0-9_.~-]+:[^\s]*[$#]\s+|[$]\s+\S)/
     final_out = []
     idx = 0
     while idx < out.length
@@ -369,6 +372,7 @@ module ObsidianCompat
       if m_open
         bq_p = m_open[1].to_s
         f_tok = m_open[2]
+        f_lang = m_open[3].to_s.strip
         f_ch = f_tok[0]
         f_ln = f_tok.length
         block = [ln]
@@ -380,6 +384,12 @@ module ObsidianCompat
           chk = !bq_p.empty? && cur.start_with?(bq_p) ? cur[bq_p.length..] : cur
           idx += 1
           break if close_re.match?(chk)
+        end
+        if shell_langs.include?(f_lang.downcase) && block.length > 2
+          inner_lines = block[1...-1].map { |l| !bq_p.empty? && l.start_with?(bq_p) ? l[bq_p.length..] : l }
+          if inner_lines.any? { |l| prompt_re.match?(l) }
+            block[0] = "#{bq_p}#{f_tok}console"
+          end
         end
         joined = block.join("\n")
         last_non_empty = final_out.reverse.find { |l| !l.strip.empty? }
