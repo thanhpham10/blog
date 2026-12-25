@@ -14,9 +14,19 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  /* ---------- Fade-in on scroll ---------- */
+  /* ---------- Animated Aurora background orbs ---------- */
+  var aurora = document.createElement('div');
+  aurora.id = 'bg-aurora';
+  aurora.setAttribute('aria-hidden', 'true');
+  aurora.innerHTML =
+    '<span class="aurora-orb aurora-orb-1"></span>' +
+    '<span class="aurora-orb aurora-orb-2"></span>' +
+    '<span class="aurora-orb aurora-orb-3"></span>';
+  document.body.appendChild(aurora);
+
+  /* ---------- Fade-in on scroll (cards & lists only, smooth reading in posts) ---------- */
   var targets = document.querySelectorAll(
-    '#post-list .card-wrapper, .post-content > *, .archive .post, #tags .tag, #categories .card'
+    '#post-list .card-wrapper, .archive .post, #tags .tag, #categories .card'
   );
   if (!reduce && 'IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (entries) {
