@@ -1,5 +1,5 @@
 ---
-title: "UntitledHijack to (Mapped) Shellcode (hard)"
+title: "Hijack to (Mapped) Shellcode (hard)"
 date: 2026-12-26
 categories: [pwn.college]
 tags: [pwn]
